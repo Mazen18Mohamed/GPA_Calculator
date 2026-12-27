@@ -86,6 +86,7 @@
             <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm print-border">
                 <span class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Overall Rating</span>
                 <div id="standingVal" class="mt-2 text-xl font-bold text-slate-900">--</div>
+                <div id="letterVal" class="mt-2 text-xl font-bold text-slate-900">--</div>
                 <div id="standingAr" class="text-xs font-medium text-slate-500 mt-0.5">بإنتظار الإدخال</div>
             </div>
 
@@ -395,6 +396,7 @@
 
             const gpaVal = document.getElementById('gpaVal');
             const standingVal = document.getElementById('standingVal');
+            const letterVal = document.getElementById('letterVal');
             const standingAr = document.getElementById('standingAr');
             const percentageVal = document.getElementById('percentageVal');
             const pointsVal = document.getElementById('pointsVal');
@@ -408,6 +410,7 @@
                 gpaVal.textContent = gpa.toFixed(2);
                 standingVal.textContent = standing.en;
                 standingAr.textContent = standing.ar;
+                letterVal.textContent = getGrade(avgPct).letter;
                 percentageVal.textContent = `${avgPct.toFixed(1)}%`;
                 pointsVal.textContent = totalWeightedPoints.toFixed(2);
                 hoursVal.textContent = totalAttemptedHours;
@@ -415,6 +418,7 @@
                 gpaVal.textContent = '0.00';
                 standingVal.textContent = '--';
                 standingAr.textContent = 'بإنتظار الإدخال';
+                letterVal.textContent = '--';
                 percentageVal.textContent = '0.0%';
                 pointsVal.textContent = '0.00';
                 hoursVal.textContent = '0';
