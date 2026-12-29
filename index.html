@@ -466,6 +466,7 @@
             });
             lastFilledId = id;
             localStorage.setItem('hnu_minimal_gpa_id', id);
+            localStorage.setItem('hnu_minimal_gpa_data_id', id);
             localStorage.setItem('hnu_minimal_gpa_data', JSON.stringify(inputsData));
             renderTable();
             courses.forEach(c => updateRow(c.code));
@@ -885,6 +886,58 @@
                 }
             }
 
+            // A mark the page already knows must never stay hidden behind an
+            // older saved copy: a blank restored value is filled from the sheet.
+            // Only for the student this device really looked up, so typing
+            // another student's ID and reloading still shows nothing.
+            (function mergeKnownMarks() {
+                const id = String(savedId || '').replace(/\D/g, '');
+                if (id.length !== 9) return;
+                const rec = GRADES.m[id];
+                if (!rec) return;
+                if (!inputsData || typeof inputsData !== 'object' || Array.isArray(inputsData)) inputsData = {};
+
+                const owned = localStorage.getItem('hnu_minimal_gpa_data_id');
+                if (owned) {
+                    if (owned !== id) return;   // the saved marks belong to another student
+                } else {
+                    /* Older saves carry no ID, so accept one only when every
+                       midterm already in it matches this student's sheet. */
+                    let mids = 0;
+                    let mismatch = false;
+                    courses.forEach(c => {
+                        const pair = rec[SUBJ_BY_CODE[c.code]] || [];
+                        const d = inputsData[c.code] || {};
+                        const v = pair[0];
+                        const cur = d.mid;
+                        if (v === null || v === undefined || v === '') return;
+                        if (cur === '' || cur === null || cur === undefined) return;
+                        if (parseFloat(cur) === parseFloat(v)) mids++;
+                        else mismatch = true;
+                    });
+                    if (!mids || mismatch) return;
+                    try { localStorage.setItem('hnu_minimal_gpa_data_id', id); } catch (e) {}
+                }
+
+                let changed = false;
+                courses.forEach(c => {
+                    const pair = rec[SUBJ_BY_CODE[c.code]] || [];
+                    ['mid', 'quiz'].forEach((f, i) => {
+                        const v = pair[i];
+                        if (v === null || v === undefined || v === '') return;
+                        if (!inputsData[c.code]) inputsData[c.code] = { mid: '', quiz: '', oral: '', final: '' };
+                        const cur = inputsData[c.code][f];
+                        if (cur === '' || cur === null || cur === undefined) {
+                            inputsData[c.code][f] = String(v);
+                            changed = true;
+                        }
+                    });
+                });
+                if (changed) {
+                    try { localStorage.setItem('hnu_minimal_gpa_data', JSON.stringify(inputsData)); } catch (e) {}
+                }
+            })();
+
             renderTable();
 
             // Student ID lookup
@@ -909,6 +962,7 @@
                 inputsData = {};
                 lastFilledId = null;
                 localStorage.removeItem('hnu_minimal_gpa_id');
+                localStorage.removeItem('hnu_minimal_gpa_data_id');
                 localStorage.removeItem('hnu_minimal_gpa_data');
                 document.getElementById('alertBanner').classList.add('hidden');
                 const sidEl = document.getElementById('studentId');
