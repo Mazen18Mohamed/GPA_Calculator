@@ -711,36 +711,33 @@
 
         // Initializer
         document.addEventListener('DOMContentLoaded', () => {
-            // Marks that came from an ID lookup are not restored: the page starts
-            // empty and waits for the button. Manually typed marks still restore.
-            if (localStorage.getItem('hnu_minimal_gpa_id')) {
-                localStorage.removeItem('hnu_minimal_gpa_id');
-                localStorage.removeItem('hnu_minimal_gpa_data');
-            } else {
-                const saved = localStorage.getItem('hnu_minimal_gpa_data');
-                if (saved) {
-                    try {
-                        inputsData = JSON.parse(saved);
-                    } catch (e) {
-                        inputsData = {};
+            // Keep the current ID and every saved mark on this device between visits.
+            const idInput = document.getElementById('studentId');
+            const savedId = localStorage.getItem('hnu_minimal_gpa_id');
+            if (idInput && savedId) idInput.value = savedId;
+
+            const saved = localStorage.getItem('hnu_minimal_gpa_data');
+            if (saved) {
+                try {
+                    const restored = JSON.parse(saved);
+                    if (restored && typeof restored === 'object' && !Array.isArray(restored)) {
+                        inputsData = restored;
                     }
+                } catch (e) {
+                    inputsData = {};
                 }
             }
 
             renderTable();
 
             // Student ID lookup
-            const idInput = document.getElementById('studentId');
             if (idInput) {
                 idInput.addEventListener('input', () => {
                     const clean = idInput.value.replace(/\D/g, '');
                     if (clean !== idInput.value) idInput.value = clean;
+                    localStorage.setItem('hnu_minimal_gpa_id', clean);
                     if (lastFilledId && clean !== lastFilledId) {
                         lastFilledId = null;
-                        inputsData = {};
-                        localStorage.removeItem('hnu_minimal_gpa_id');
-                        localStorage.removeItem('hnu_minimal_gpa_data');
-                        renderTable();
                         document.getElementById('idStatus').innerHTML = ID_HINT;
                     }
                     if (clean.length > 9) {
