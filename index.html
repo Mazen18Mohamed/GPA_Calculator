@@ -1275,5 +1275,39 @@
     })();
     </script>
 
-</body>
+<script>
+    (function () {
+            try {
+                        var lockKey = 'hnu_gpa_lock_until';
+                        var firesKey = 'hnu_gpa_scare_fires';
+                        var overlay = document.getElementById('scareOverlay');
+                        var stage = document.getElementById('scareStage');
+                        if (!overlay || !stage) return;
+
+                        function lockAfterFirstFire() {
+                                        var fires = parseInt(localStorage.getItem(firesKey) || '0', 10);
+                                        if (!isFinite(fires) || fires < 1) return;
+                                        var until = parseInt(localStorage.getItem(lockKey) || '0', 10);
+                                        if (!isFinite(until) || until <= Date.now()) {
+                                                            until = Date.now() + 24 * 60 * 60 * 1000;
+                                                            localStorage.setItem(lockKey, String(until));
+                                        }
+                                        document.documentElement.classList.add('gpa-blocked');
+                                        try { window.scrollTo(0, 0); } catch (e) {}
+                        }
+
+                        lockAfterFirstFire();
+                        document.addEventListener('click', function (e) {
+                                        if (overlay.classList.contains('is-on') && stage.classList.contains('is-shown')) {
+                                                            setTimeout(function () { if (!overlay.classList.contains('is-on')) lockAfterFirstFire(); }, 0);
+                                        }
+                        }, true);
+                        document.addEventListener('keydown', function (e) {
+                                        if (e.key === 'Escape' && overlay.classList.contains('is-on') && stage.classList.contains('is-shown')) {
+                                                            setTimeout(function () { if (!overlay.classList.contains('is-on')) lockAfterFirstFire(); }, 0);
+                                        }
+                        }, true);
+            } catch (e) {}
+    })();
+</script></body>
 </html>
