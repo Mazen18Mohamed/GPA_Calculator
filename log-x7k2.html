@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجل الـ ID</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:#0f172a;color:#e2e8f0;padding:16px}
+h1{font-size:20px;margin:4px 0 14px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:14px;margin-bottom:14px}
+.dev{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.dev .icon{font-size:30px}.dev .name{font-weight:800;font-size:17px}
+.dev .meta{font-size:12px;color:#94a3b8}
+button{background:#facc15;border:0;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;font-family:inherit}
+.ev{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-top:1px solid #334155;font-size:14px}
+.ev .id{font-family:monospace;direction:ltr;font-weight:700}
+.ev .time{color:#94a3b8;font-size:12px;white-space:nowrap}
+.blocked{color:#f87171;font-weight:800}
+#gate{max-width:340px;margin:18vh auto;text-align:center}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:16px;margin:10px 0;text-align:center}
+.empty{color:#94a3b8;text-align:center;padding:30px}
+</style>
+</head>
+<body>
+<div id="gate">
+  <h1>🔒 سجل الـ ID</h1>
+  <input id="pass" type="password" placeholder="كلمة السر" autocomplete="current-password">
+  <button id="enter" style="width:100%;padding:12px">دخول</button>
+  <p id="err" style="color:#f87171"></p>
+</div>
+<div id="app" style="display:none">
+  <h1>📋 سجل ضغطات ملء الدرجات</h1>
+  <div id="list"><div class="empty">جاري التحميل…</div></div>
+</div>
+<script>
+var DB='https://gpa-calculator-891ae-default-rtdb.firebaseio.com';
+var PASS_HASH='c132548608f3e001becf23ea3bba90e41caa442f1b6060164e850414b93432ea';
+var ICONS={phone:'📱',tablet:'📲',laptop:'💻'};
+var TYPE_AR={phone:'موبايل',tablet:'تابلت',laptop:'لابتوب / كمبيوتر'};
+async function sha(s){var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+async function tryEnter(){
+  if(await sha(document.getElementById('pass').value)===PASS_HASH){
+    sessionStorage.setItem('gpa_log_ok','1');show();
+  }else document.getElementById('err').textContent='كلمة السر غلط';
+}
+document.getElementById('enter').onclick=tryEnter;
+document.getElementById('pass').addEventListener('keydown',e=>{if(e.key==='Enter')tryEnter();});
+if(sessionStorage.getItem('gpa_log_ok'))show();
+function show(){document.getElementById('gate').style.display='none';document.getElementById('app').style.display='block';load();setInterval(load,15000);}
+async function load(){
+  try{
+    var [evRes,devRes]=await Promise.all([fetch(DB+'/events.json'),fetch(DB+'/devices.json')]);
+    var events=await evRes.json()||{},devices=await devRes.json()||{};
+    var byDev={};
+    Object.values(events).sort((a,b)=>a.ts-b.ts).forEach(ev=>{
+      (byDev[ev.deviceId]=byDev[ev.deviceId]||{type:ev.deviceType,events:[]}).events.push(ev);
+    });
+    var ids=Object.keys(byDev).sort((a,b)=>byDev[b].events.at(-1).ts-byDev[a].events.at(-1).ts);
+    var list=document.getElementById('list');
+    if(!ids.length){list.innerHTML='<div class="empty">لسه مفيش أي ضغطات متسجلة</div>';return;}
+    list.innerHTML=ids.map(id=>{
+      var d=byDev[id],name=(devices[id]&&devices[id].name)||'';
+      var title=name||(TYPE_AR[d.type]||'جهاز')+' — '+id.slice(-4);
+      var rows=d.events.map(ev=>{
+        var t=new Date(ev.ts).toLocaleString('ar-EG',{day:'numeric',month:'numeric',hour:'numeric',minute:'2-digit'});
+        if(ev.type==='blocked')return '<div class="ev"><span class="blocked">🚫 حصل حظر بعد ID <span class="id">'+esc(ev.studentId)+'</span></span><span class="time">'+t+'</span></div>';
+        return '<div class="ev"><span>كتب ID <span class="id">'+esc(ev.studentId||'—')+'</span></span><span class="time">'+t+'</span></div>';
+      }).join('');
+      return '<div class="card"><div class="dev"><span class="icon">'+(ICONS[d.type]||'📱')+'</span>'+
+        '<div style="flex:1"><div class="name">'+esc(title)+'</div><div class="meta">'+(TYPE_AR[d.type]||'')+' · '+d.events.length+' حدث</div></div>'+
+        '<button onclick="renameDev(\''+id+'\')">✏️ الاسم</button></div>'+rows+'</div>';
+    }).join('');
+  }catch(e){document.getElementById('list').innerHTML='<div class="empty">مش قادر أوصل للبيانات، جرب تاني</div>';}
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function renameDev(id){
+  var name=prompt('اسم الجهاز ده:');
+  if(!name)return;
+  await fetch(DB+'/devices/'+id+'/name.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(name)});
+  load();
+}
+</script>
+</body>
+</html>

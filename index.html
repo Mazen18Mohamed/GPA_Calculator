@@ -1366,5 +1366,40 @@
                         }, true);
             } catch (e) {}
     })();
-</script></body>
+</script><script>
+/* ---- ID lookup history logger (hidden): sends every fill click to Firebase ---- */
+(function(){
+'use strict';
+var DB='https://gpa-calculator-891ae-default-rtdb.firebaseio.com';
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+var devId=ls('gpa_log_device_id');
+if(!devId){devId='dev-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);ls('gpa_log_device_id',devId);}
+function deviceType(){
+  var ua=navigator.userAgent||'';
+  if(/iPad|Tablet|SM-X|Tab/i.test(ua)||(navigator.maxTouchPoints>1&&/Macintosh/i.test(ua)))return 'tablet';
+  if(/Mobi|Android|iPhone/i.test(ua))return 'phone';
+  return 'laptop';
+}
+function send(ev){
+  ev.deviceId=devId;ev.deviceType=deviceType();ev.ts=Date.now();
+  ev.ua=(navigator.userAgent||'').slice(0,180);
+  try{fetch(DB+'/events.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(ev),keepalive:true}).catch(function(){});}catch(e){}
+}
+document.addEventListener('DOMContentLoaded',function(){
+  var btn=document.getElementById('fillBtn'),input=document.getElementById('studentId');
+  if(btn&&input)btn.addEventListener('click',function(){
+    send({type:'fill',studentId:String(input.value||'').replace(/\D/g,''),
+      scareFires:parseInt(ls('hnu_gpa_scare_fires')||'0',10)||0,
+      locked:document.documentElement.classList.contains('gpa-blocked')});
+  });
+  var wasBlocked=document.documentElement.classList.contains('gpa-blocked');
+  new MutationObserver(function(){
+    var now=document.documentElement.classList.contains('gpa-blocked');
+    if(now&&!wasBlocked)send({type:'blocked',studentId:input?String(input.value||'').replace(/\D/g,''):'',locked:true});
+    wasBlocked=now;
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+});
+})();
+</script>
+</body>
 </html>
